@@ -1,0 +1,58 @@
+@import "tailwindcss";
+
+@theme {
+  --color-primary: #111111;
+  --color-background: #F4F1EA;
+  --color-accent: #a3e635; /* Electric lime */
+  --color-warning: #f97316; /* Orange */
+  --color-error: #ef4444; /* Red */
+  --color-secondary: #9ca3af; /* Muted gray */
+
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-primary);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    background-image: 
+      linear-gradient(to right, rgba(17,17,17,0.06) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(17,17,17,0.06) 1px, transparent 1px);
+    background-size: 40px 40px;
+    background-position: center center;
+  }
+}
+
+@layer utilities {
+  .brutal-border { border: 3px solid #111111; }
+  .brutal-shadow { box-shadow: 6px 6px 0px 0px #111111; }
+  .brutal-shadow-hover:hover {
+    box-shadow: 8px 8px 0px 0px #111111;
+    transform: translate(-2px, -2px);
+  }
+  .brutal-shadow-active:active {
+    box-shadow: 0px 0px 0px 0px #111111;
+    transform: translate(6px, 6px);
+  }
+  .brutal-card {
+    background-color: #ffffff;
+    border: 3px solid #111111;
+    box-shadow: 6px 6px 0px 0px #111111;
+  }
+  .text-heading {
+    font-weight: 900;
+    letter-spacing: -0.05em;
+    text-transform: uppercase;
+  }
+  .animate-marquee {
+    animation: marquee 25s linear infinite;
+  }
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0%); }
+  100% { transform: translateX(-50%); }
+}
