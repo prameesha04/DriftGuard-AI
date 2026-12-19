@@ -7,6 +7,10 @@ This test verifies:
 3. Rollback API is called to revert active model back to v1.0.0
 4. Drift triggers retraining again → Challenger promoted to v1.0.2 (skipping 1.0.1)
 """
+if __name__ != "__main__":
+    import pytest
+    pytest.skip("Manual backend integration demo; run directly to execute it.", allow_module_level=True)
+
 import time
 import httpx
 import sys
@@ -26,7 +30,9 @@ from driftguard import DriftGuard
 # Config
 # ──────────────────────────────────────────────
 API_URL    = "http://localhost:8000"
-API_KEY    = "dg-b78ddaa2f14565939175e68896671883"
+API_KEY    = os.getenv("DRIFTGUARD_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set DRIFTGUARD_API_KEY before running this authenticated demo.")
 MODEL_ID   = "demo-rollback-fixed"
 PROJECT_ID = 5
 

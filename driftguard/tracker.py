@@ -281,7 +281,13 @@ class DriftGuard:
             f"{len(self._validation_features)} samples."
         )
 
-    def _send_telemetry_async(self, features: list, prediction: list, drift_score: float):
+    def _send_telemetry_async(
+        self,
+        features: list,
+        prediction: list,
+        drift_score: float,
+        drift_metrics: Optional[Dict[str, Any]] = None,
+    ):
         """
         Puts telemetry payload onto the queue for asynchronous logging.
         Drops data under queue overflow to prevent latency spikes in the prediction loop.
@@ -296,6 +302,8 @@ class DriftGuard:
             "prediction": prediction,
             "drift_score": drift_score
         }
+        if drift_metrics is not None:
+            payload["drift_metrics"] = drift_metrics
         
         if self._kafka_producer:
             try:
@@ -595,11 +603,26 @@ class DriftGuardModelWrapper:
                 f"triggered={self._tracker.retraining_triggered}"
             )
 
+            drift_metrics = self._tracker.drift_detector.get_status()
+            if isinstance(drift_metrics, dict):
+                drift_metrics = dict(drift_metrics)
+                feature_scores = drift_metrics.get("feature_scores")
+                if isinstance(feature_scores, list):
+                    drift_metrics["feature_scores"] = feature_scores.copy()
+            else:
+                logger.warning(
+                    "[%s] Drift detector returned non-dictionary metrics; "
+                    "sending telemetry with the overall score only.",
+                    self._tracker.model_id,
+                )
+                drift_metrics = None
+
             # 3. Upload telemetry asynchronously
             self._tracker._send_telemetry_async(
                 features=feat_arr[0].tolist(),
                 prediction=pred_list,
-                drift_score=drift_score
+                drift_score=drift_score,
+                drift_metrics=drift_metrics,
             )
 
             # 4. Check for drift threshold breach

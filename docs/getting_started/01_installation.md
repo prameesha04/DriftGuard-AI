@@ -8,14 +8,19 @@ The easiest way to get the dashboard and backend running is by pulling our pre-b
 
 1. Clone the repository to get the docker-compose file:
 ```bash
-git clone https://github.com/Yugenjr/DriftGuard-AI-Sdk.git
-cd DriftGuard-AI-Sdk/infra
+git clone https://github.com/prameesha04/DriftGuard-AI.git
+cd DriftGuard-AI
 ```
 
 2. Start the platform using the production configuration:
 ```bash
-docker-compose -f docker-compose.prod.yml up -d
+docker compose -f infra/docker-compose.prod.yml up -d
 ```
+
+Before starting, provide `POSTGRES_PASSWORD` and `GRAFANA_ADMIN_PASSWORD`
+through an untracked environment file or deployment secret manager. Optionally
+provide `DRIFTGUARD_DEFAULT_API_KEY` to seed the default administrator; when it
+is unset, register an account through the dashboard instead.
 
 This single command boots up:
 - The Obsidian Dashboard (Next.js)

@@ -4,8 +4,11 @@ from pydantic import BaseModel
 import time
 import httpx
 import sys
+import os
+import logging
 
 app = FastAPI(title="Mock Airflow Webhook Server")
+logger = logging.getLogger(__name__)
 
 class WebhookPayload(BaseModel):
     event_id: int
@@ -34,16 +37,22 @@ def simulate_heavy_gpu_training(payload: WebhookPayload):
     
     print(f"[Airflow Worker] Pinging DriftGuard callback URL: {payload.callback_url}")
     try:
-        # Include a dummy API key for testing if main.py enforces it (it does)
-        # We will use the same test key used in nlp_real_example.py
-        api_key = "dg-6e679a28560cb4e9487ef4bd04f7e806"
+        api_key = os.getenv("DRIFTGUARD_API_KEY")
+        if not api_key:
+            logger.warning(
+                "DriftGuard callback skipped: DRIFTGUARD_API_KEY is not configured."
+            )
+            return
         headers = {"X-API-Key": api_key}
         
         with httpx.Client(timeout=10.0) as client:
             resp = client.post(payload.callback_url, json=complete_payload, headers=headers)
             print(f"[Airflow Worker] DriftGuard Callback Response: {resp.status_code}")
     except Exception as e:
-        print(f"[Airflow Worker] Failed to callback DriftGuard: {e}")
+        logger.warning(
+            "[Airflow Worker] DriftGuard callback failed (%s).",
+            type(e).__name__,
+        )
 
 @app.post("/api/v1/dags/retrain_model/dagRuns")
 def trigger_dag(payload: WebhookPayload, background_tasks: BackgroundTasks):

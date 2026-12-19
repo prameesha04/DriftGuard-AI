@@ -28,6 +28,7 @@ setup(
         "python-dotenv>=1.0",
         "river>=0.21.2",
         "scikit-learn>=1.3",
+        "boto3>=1.34,<2",
     ],
     extras_require={
         "server": [
@@ -74,7 +75,6 @@ setup(
         "Development Status :: 4 - Beta",
         "Intended Audience :: Developers",
         "Intended Audience :: Science/Research",
-        "License :: OSI Approved :: MIT License",
         "Programming Language :: Python :: 3",
         "Programming Language :: Python :: 3.9",
         "Programming Language :: Python :: 3.10",

@@ -5,6 +5,11 @@ Phase 1 : 50% data with medium drift  → model starts degrading
 Phase 2 : 100% data with heavy drift  → drift threshold breached,
            retraining fires, challenger beats champion and gets promoted.
 """
+if __name__ != "__main__":
+    import pytest
+    pytest.skip("Manual backend demo; run directly to execute it.", allow_module_level=True)
+
+import os
 import time
 import numpy as np
 from sklearn.datasets import make_classification
@@ -17,7 +22,9 @@ from driftguard import DriftGuard
 # 0.  Config
 # ──────────────────────────────────────────────
 API_URL    = "http://localhost:8000"
-API_KEY    = "dg-b78ddaa2f14565939175e68896671883"
+API_KEY    = os.getenv("DRIFTGUARD_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set DRIFTGUARD_API_KEY before running this authenticated demo.")
 MODEL_ID   = f"demo-champion-{int(time.time())}"
 PROJECT_ID = 5   # created via POST /projects
 

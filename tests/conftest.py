@@ -25,6 +25,7 @@ def configure_test_env():
     os.environ["WANDB_MODE"] = "offline"
     os.environ["WANDB_API_KEY"] = ""
     os.environ["DRIFTGUARD_DRIFT_THRESHOLD"] = "0.15"
+    os.environ.pop("DRIFTGUARD_SNS_TOPIC_ARN", None)
 
 @pytest.fixture
 def client():

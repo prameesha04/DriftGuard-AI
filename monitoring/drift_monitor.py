@@ -14,6 +14,8 @@ from typing import Dict, Any
 from driftguard.config import settings
 from driftguard.drift_detector import compute_evidently_drift
 from driftguard.alert import send_alert
+from driftguard.drift_notifications import persist_and_notify_drift_report
+from driftguard.s3_storage import build_drift_report
 
 logger = logging.getLogger("DriftGuard.DriftMonitor")
 
@@ -53,14 +55,17 @@ class SlidingWindowDriftMonitor:
             # 2. Load reference dataset
             # If not configured, we create a synthetic baseline
             ref_path = model.reference_data_path
+            reference_data_is_synthetic = False
             if ref_path and os.path.exists(ref_path):
                 try:
                     reference_df = pd.read_parquet(ref_path)
                 except Exception as err:
                     logger.warning(f"Could not load parquet baseline: {err}. Using synthetic fallback.")
                     reference_df = self._generate_synthetic_baseline(model)
+                    reference_data_is_synthetic = True
             else:
                 reference_df = self._generate_synthetic_baseline(model)
+                reference_data_is_synthetic = True
 
             # Remove target column if exists
             if "target" in reference_df.columns:
@@ -133,6 +138,42 @@ class SlidingWindowDriftMonitor:
                     
                     # Call retraining API
                     self._trigger_api_retraining(overall_drift_score)
+
+                metrics_by_feature = drift_results.get("metrics", {})
+                has_mock_metrics = any(
+                    "mock" in str(metric.get("metric_name", "")).lower()
+                    or "parser error" in str(metric.get("metric_name", "")).lower()
+                    for metric in metrics_by_feature.values()
+                    if isinstance(metric, dict)
+                )
+                if reference_data_is_synthetic or has_mock_metrics:
+                    logger.warning(
+                        "[%s] Skipping S3 report upload because the detection used "
+                        "a synthetic baseline or non-genuine metrics.",
+                        self.model_id,
+                    )
+                else:
+                    report = build_drift_report(
+                        model_id=self.model_id,
+                        model_version=model.version,
+                        drift_score=overall_drift_score,
+                        drift_status="detected",
+                        metrics={
+                            "overall_drift_score": overall_drift_score,
+                            "detection_threshold": model.drift_threshold,
+                            "metrics_by_feature": metrics_by_feature,
+                        },
+                        source="sliding_window_evidently",
+                        retraining={
+                            "status": (
+                                "already_in_progress"
+                                if model.status == "retraining"
+                                else "trigger_requested"
+                            ),
+                            "triggered_by": "automatic",
+                        },
+                    )
+                    persist_and_notify_drift_report(report)
 
             return {
                 "status": "completed",

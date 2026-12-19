@@ -11,10 +11,11 @@ const assert = (condition, message) => {
 };
 
 // Mock Next.js request/response handlers to test the page handlers directly
-const mockReq = (method, headers = {}, body = {}) => ({
+const mockReq = (method, headers = {}, body = {}, query = {}) => ({
   method,
   headers,
   body,
+  query,
 });
 
 const mockRes = () => {
@@ -74,12 +75,70 @@ async function testModelsProxyConnectionFailure() {
   assert(res.body.detail === 'Cannot connect to DriftGuard API', 'Unreachable backend error details match');
 }
 
+async function testModelProxyRoutesValidateRequests() {
+  const versionsHandler = require('../pages/api/versions.js').default;
+  const versionsRes = mockRes();
+  await versionsHandler(mockReq('GET'), versionsRes);
+  assert(versionsRes.statusCode === 400, 'Versions proxy requires a model ID');
+
+  const webhookHandler = require('../pages/api/webhook.js').default;
+  const webhookRes = mockRes();
+  await webhookHandler(mockReq('PUT'), webhookRes);
+  assert(webhookRes.statusCode === 400, 'Webhook proxy requires a model ID');
+
+  const rotateKeyHandler = require('../pages/api/rotate-key.js').default;
+  const rotateKeyRes = mockRes();
+  await rotateKeyHandler(mockReq('GET'), rotateKeyRes);
+  assert(rotateKeyRes.statusCode === 405, 'Rotate-key proxy only accepts POST');
+
+  const rollbackHandler = require('../pages/api/rollback.js').default;
+  const rollbackRes = mockRes();
+  await rollbackHandler(mockReq('GET'), rollbackRes);
+  assert(rollbackRes.statusCode === 405, 'Rollback proxy only accepts POST');
+}
+
+async function testVersionsProxyForwardsAuthAndModelId() {
+  const previousBackendUrl = process.env.DRIFTGUARD_API_URL;
+  const originalFetch = global.fetch;
+  let capturedUrl;
+  let capturedHeaders;
+
+  process.env.DRIFTGUARD_API_URL = 'http://127.0.0.1:8000';
+  global.fetch = async (url, options) => {
+    capturedUrl = url;
+    capturedHeaders = options.headers;
+    return {
+      status: 200,
+      text: async () => '[]'
+    };
+  };
+
+  try {
+    const handler = require('../pages/api/versions.js').default;
+    const res = mockRes();
+    await handler(mockReq('GET', { 'x-api-key': 'test-api-key' }, {}, { id: 'model one' }), res);
+
+    assert(capturedUrl === 'http://127.0.0.1:8000/models/model%20one/versions', 'Versions proxy encodes model ID and targets FastAPI');
+    assert(capturedHeaders['X-API-Key'] === 'test-api-key', 'Versions proxy forwards the authenticated API key');
+    assert(Array.isArray(res.body) && res.body.length === 0, 'Versions proxy returns the backend response');
+  } finally {
+    global.fetch = originalFetch;
+    if (previousBackendUrl === undefined) {
+      delete process.env.DRIFTGUARD_API_URL;
+    } else {
+      process.env.DRIFTGUARD_API_URL = previousBackendUrl;
+    }
+  }
+}
+
 async function run() {
   console.log('Starting Dashboard API proxy routes smoke tests...');
   try {
     await testHealthProxy();
     await testModelsProxyMethodNotAllowed();
     await testModelsProxyConnectionFailure();
+    await testModelProxyRoutesValidateRequests();
+    await testVersionsProxyForwardsAuthAndModelId();
     console.log('All smoke tests completed successfully.');
   } catch (err) {
     console.error('Smoke tests crashed:', err);

@@ -1,3 +1,5 @@
+# Local-development stack. Configure required passwords in the environment;
+# do not deploy this file as a production stack.
 services:
   # ----------------------------------------------------
   # DATA METADATA STORE
@@ -7,16 +9,16 @@ services:
     container_name: driftguard-postgres
     restart: always
     environment:
-      POSTGRES_USER: driftguard
-      POSTGRES_PASSWORD: driftguard
-      POSTGRES_DB: driftguard
+      POSTGRES_USER: ${POSTGRES_USER:-driftguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for local development}
+      POSTGRES_DB: ${POSTGRES_DB:-driftguard}
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./init-db.sh:/docker-entrypoint-initdb.d/init-db.sh
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U driftguard -d driftguard"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-driftguard} -d ${POSTGRES_DB:-driftguard}"]
       interval: 10s
       timeout: 5s
       retries: 5
@@ -87,7 +89,7 @@ services:
         - REQUIREMENTS_FILE=requirements/api.txt
     container_name: driftguard-mlflow
     restart: always
-    command: mlflow server --backend-store-uri postgresql://driftguard:driftguard@postgres:5432/driftguard --default-artifact-root s3://driftguard-artifacts --host 0.0.0.0 --port 5000
+    command: mlflow server --backend-store-uri postgresql://${POSTGRES_USER:-driftguard}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for local development}@postgres:5432/${POSTGRES_DB:-driftguard} --default-artifact-root s3://driftguard-artifacts --host 0.0.0.0 --port 5000
     ports:
       - "5000:5000"
     depends_on:
@@ -114,7 +116,7 @@ services:
     ports:
       - "4200:4200"
     environment:
-      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://driftguard:driftguard@postgres:5432/prefect
+      PREFECT_API_DATABASE_CONNECTION_URL: postgresql+asyncpg://${POSTGRES_USER:-driftguard}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for local development}@postgres:5432/prefect
     depends_on:
       postgres:
         condition: service_healthy
@@ -152,7 +154,7 @@ services:
     ports:
       - "3001:3000"
     environment:
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD for local development}
     volumes:
       - grafana-data:/var/lib/grafana
       - ./grafana/provisioning:/etc/grafana/provisioning
@@ -197,15 +199,16 @@ services:
     environment:
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      POSTGRES_DB: driftguard
-      POSTGRES_USER: driftguard
-      POSTGRES_PASSWORD: driftguard
+      POSTGRES_DB: ${POSTGRES_DB:-driftguard}
+      POSTGRES_USER: ${POSTGRES_USER:-driftguard}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD for local development}
       REDIS_HOST: redis
       REDIS_PORT: 6379
       KAFKA_BOOTSTRAP_SERVERS: kafka:29092
       MLFLOW_TRACKING_URI: http://mlflow:5000
       PREFECT_API_URL: http://prefect:4200/api
       DRIFTGUARD_EVIDENTLY_URL: http://driftguard-evidently:8000
+      DRIFTGUARD_DEFAULT_API_KEY: ${DRIFTGUARD_DEFAULT_API_KEY:-}
     depends_on:
       postgres:
         condition: service_healthy

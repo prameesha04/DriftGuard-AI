@@ -6,8 +6,16 @@
 # ENVIRONMENT & SECRETS
 # --------------------------------------------------
 .env
-.env.local
-.env.*.local
+.env.*
+!.env.example
+!**/.env.example
+!dashboard/.env.local.example
+.aws/
+**/.aws/
+credentials
+credentials.*
+**/credentials
+**/credentials.*
 *.pem
 *.key
 secrets/
@@ -38,6 +46,8 @@ venv/
 env/
 ENV/
 Lib/
+!dashboard/lib/
+!dashboard/lib/**
 Scripts/
 Include/
 pyvenv.cfg
@@ -67,8 +77,17 @@ dmypy.json
 # --------------------------------------------------
 # NODE / NEXT.JS (dashboard/)
 # --------------------------------------------------
+node_modules/
+**/node_modules/
 dashboard/node_modules/
 dashboard/.next/
+*.db-wal
+*.db-shm
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3-wal
+*.sqlite3-shm
+**/.next/
 dashboard/out/
 dashboard/.cache/
 dashboard/npm-debug.log*
@@ -120,6 +139,8 @@ grafana-data/
 # REPORTS & GENERATED ARTIFACTS
 # --------------------------------------------------
 reports/
+/artifacts/
+generated-artifacts/
 confusion_matrix.txt
 *.html
 *.pdf
@@ -127,13 +148,19 @@ confusion_matrix.txt
 *.jpg
 *.jpeg
 !dashboard/public/**
+evidence/
+private-evidence/
+submission-evidence/
+screenshots/
 
 # --------------------------------------------------
 # LOGS
 # --------------------------------------------------
 logs/
+**/logs/
 *.log
 *.log.*
+*.tsbuildinfo
 
 # --------------------------------------------------
 # DATA FILES (large / sensitive)
@@ -156,6 +183,8 @@ datasets/
 # MODEL ARTIFACTS
 # --------------------------------------------------
 models/
+!dashboard/pages/models/
+!dashboard/pages/models/**
 *.pt
 *.pth
 *.onnx

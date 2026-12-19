@@ -1,3 +1,9 @@
+import os
+
+API_KEY = os.getenv("DRIFTGUARD_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set DRIFTGUARD_API_KEY before running this authenticated demo.")
+
 from sklearn.datasets import make_classification
 from sklearn.linear_model import LogisticRegression
 from driftguard import DriftGuard
@@ -19,7 +25,7 @@ model.fit(X, y)
 dg = DriftGuard(
     model_id=MODEL_ID,
     api_url="http://localhost:8000",
-    api_key="dg-1e079c38ccba37e560a298e560187cec",
+    api_key=API_KEY,
     project_id=14,
     drift_threshold=0.20,
     auto_retrain=False

@@ -1,3 +1,9 @@
+import os
+
+API_KEY = os.getenv("DRIFTGUARD_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set DRIFTGUARD_API_KEY before running this authenticated demo.")
+
 from sklearn.datasets import make_classification
 from sklearn.ensemble import RandomForestClassifier
 from driftguard import DriftGuard
@@ -26,7 +32,7 @@ model.fit(X, y)
 dg = DriftGuard(
     model_id=MODEL_ID,
     api_url="http://localhost:8000",
-    api_key="dg-68e3eb8dc4025745ae580f8eb4b788c6",
+    api_key=API_KEY,
     project_id=14,
     drift_threshold=0.37,  # intentionally unusual
     auto_retrain=False

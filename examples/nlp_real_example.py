@@ -11,6 +11,11 @@ from sklearn.naive_bayes import MultinomialNB
 from driftguard.tracker import DriftGuard
 
 def main():
+    api_key = os.getenv("DRIFTGUARD_API_KEY")
+    if not api_key:
+        print("Set DRIFTGUARD_API_KEY before running this authenticated example.")
+        return 1
+
     print("1. Downloading Real Text Dataset (20 Newsgroups)...")
     categories = ['sci.space', 'rec.autos']
     train_data = fetch_20newsgroups(subset='train', categories=categories, remove=('headers', 'footers', 'quotes'))
@@ -53,7 +58,7 @@ def main():
     dg = DriftGuard(
         model_id="zen-nlp-model-v3", 
         api_url="http://localhost:8000",
-        api_key="dg-6e679a28560cb4e9487ef4bd04f7e806",
+        api_key=api_key,
         drift_threshold=0.10, # Lower threshold to guarantee trigger
         auto_retrain=True 
     )
@@ -109,6 +114,7 @@ def main():
 
     time.sleep(5)
     print("\nTest Finished! Check 'zen-nlp-model-v3' on your dashboard to see versions v1.0.0, v1.0.1, and v1.0.2!")
+    return 0
 
 if __name__ == "__main__":
-    main()
+    raise SystemExit(main())

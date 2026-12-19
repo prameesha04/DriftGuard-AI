@@ -1,7 +1,16 @@
+if __name__ != "__main__":
+    import pytest
+    pytest.skip("Manual backend demo; run directly to execute it.", allow_module_level=True)
+
+import os
 from sklearn.datasets import make_classification
 from sklearn.ensemble import RandomForestClassifier
 from driftguard import DriftGuard
 import time
+
+API_KEY = os.getenv("DRIFTGUARD_API_KEY")
+if not API_KEY:
+    raise SystemExit("Set DRIFTGUARD_API_KEY before running this authenticated demo.")
 
 MODEL_ID = f"FRESH_MODEL_{int(time.time())}"
 
@@ -23,7 +32,7 @@ model.fit(X, y)
 dg = DriftGuard(
     model_id=MODEL_ID,
     api_url="http://localhost:8000",
-    api_key="dg-901d293403b8a0625d12ecf6d5c1cd78",
+    api_key=API_KEY,
     project_id=21,
     drift_threshold=0.25,
     auto_retrain=False

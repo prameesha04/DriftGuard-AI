@@ -13,7 +13,7 @@ from pydantic import BaseModel, Field
 
 from fastapi import FastAPI, HTTPException, BackgroundTasks, Depends, Response, Request
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import create_engine, Column, Integer, String, Float, DateTime, Text, Boolean, func, ForeignKey
+from sqlalchemy import create_engine, URL, Column, Integer, String, Float, DateTime, Text, Boolean, func, ForeignKey
 from sqlalchemy.orm import declarative_base, sessionmaker, Session, relationship
 from prometheus_client import Counter, Gauge, Histogram, generate_latest, CONTENT_TYPE_LATEST
 import logging
@@ -38,16 +38,43 @@ if settings.MLFLOW_TRACKING_URI.startswith("sqlite:///"):
 # ----------------------------------------------------
 from sqlalchemy.pool import NullPool
 
-db_url = f"postgresql://{os.getenv('POSTGRES_USER', 'driftguard')}:{os.getenv('POSTGRES_PASSWORD', 'driftguard')}@{os.getenv('POSTGRES_HOST', 'localhost')}:{os.getenv('POSTGRES_PORT', '5432')}/{os.getenv('POSTGRES_DB', 'driftguard')}"
-
-# Use SQLite for easy local execution if Postgres is unavailable
-try:
-    engine = create_engine(db_url, connect_args={"connect_timeout": 2}, pool_size=50, max_overflow=100)
-    # Force test connection
-    with engine.connect() as conn:
-        pass
-    print("DriftGuard connected to PostgreSQL Database.")
-except Exception:
+postgres_password = os.getenv("POSTGRES_PASSWORD")
+if postgres_password:
+    db_url = URL.create(
+        "postgresql",
+        username=os.getenv("POSTGRES_USER", "driftguard"),
+        password=postgres_password,
+        host=os.getenv("POSTGRES_HOST", "localhost"),
+        port=int(os.getenv("POSTGRES_PORT", "5432")),
+        database=os.getenv("POSTGRES_DB", "driftguard"),
+    )
+    try:
+        engine = create_engine(
+            db_url,
+            connect_args={"connect_timeout": 2},
+            pool_size=50,
+            max_overflow=100,
+        )
+        with engine.connect():
+            pass
+        print("DriftGuard connected to PostgreSQL Database.")
+    except Exception as exc:
+        logger.warning(
+            "PostgreSQL connection unavailable (%s); falling back to SQLite.",
+            type(exc).__name__,
+        )
+        local_db_path = os.path.abspath(
+            os.path.join(os.path.dirname(__file__), "driftguard_metadata.db")
+        )
+        db_url = f"sqlite:///{local_db_path}"
+        engine = create_engine(
+            db_url,
+            connect_args={"check_same_thread": False},
+            poolclass=NullPool,
+        )
+        print(f"DriftGuard connected to Local SQLite Database at: {local_db_path}")
+else:
+    logger.info("POSTGRES_PASSWORD is unset; using local SQLite database.")
     local_db_path = os.path.abspath(os.path.join(os.path.dirname(__file__), "driftguard_metadata.db"))
     db_url = f"sqlite:///{local_db_path}"
     engine = create_engine(db_url, connect_args={"check_same_thread": False}, poolclass=NullPool)
@@ -57,7 +84,7 @@ except Exception:
 from sqlalchemy import event
 @event.listens_for(engine, "connect")
 def set_sqlite_pragma(dbapi_connection, connection_record):
-    if "sqlite" in db_url:
+    if engine.dialect.name == "sqlite":
         cursor = dbapi_connection.cursor()
         try:
             cursor.execute("PRAGMA journal_mode=WAL")
@@ -250,48 +277,52 @@ try:
     try:
         default_user = db.query(DBUser).filter(DBUser.email == "admin@driftguard.com").first()
         if not default_user:
-            # SECURITY FIX: Never use a hardcoded default key in production.
-            # Read from env var; fall back to a randomly-generated key logged once.
-            # Set DRIFTGUARD_DEFAULT_API_KEY in .env to get a stable key across restarts.
-            default_key = os.getenv("DRIFTGUARD_DEFAULT_API_KEY") or f"dg-{secrets.token_hex(16)}"
-            hash_val = hashlib.sha256(default_key.encode("utf-8")).hexdigest()
-            default_user = DBUser(
-                email="admin@driftguard.com",
-                name="Default Admin",
-                api_key_hash=hash_val,
-                is_active=True
-            )
-            db.add(default_user)
-            db.commit()
-            db.refresh(default_user)
-            logger.warning(
-                f"[STARTUP] Default admin user created. API Key: {default_key} "
-                "— Set DRIFTGUARD_DEFAULT_API_KEY in .env to make this persistent."
-            )
-            
-        default_project = db.query(DBProject).filter(DBProject.owner_id == default_user.id).first()
-        if not default_project:
-            default_project = DBProject(
-                name="Default Project",
-                owner_id=default_user.id
-            )
-            db.add(default_project)
-            db.commit()
-            db.refresh(default_project)
-            
-        # Migrate any models with null project_id/owner_id
-        null_models = db.query(DBModel).filter((DBModel.project_id == None) | (DBModel.owner_id == None)).all()
-        for m in null_models:
-            m.project_id = default_project.id
-            m.owner_id = default_user.id
-        if null_models:
-            db.commit()
-            print(f"Migrated {len(null_models)} existing models to Default Project.")
+            default_key = os.getenv("DRIFTGUARD_DEFAULT_API_KEY")
+            if default_key and len(default_key) >= 32:
+                hash_val = hashlib.sha256(default_key.encode("utf-8")).hexdigest()
+                default_user = DBUser(
+                    email="admin@driftguard.com",
+                    name="Default Admin",
+                    api_key_hash=hash_val,
+                    is_active=True
+                )
+                db.add(default_user)
+                db.commit()
+                db.refresh(default_user)
+                logger.info(
+                    "[STARTUP] Default admin user created using the configured bootstrap key."
+                )
+            else:
+                logger.warning(
+                    "[STARTUP] Default admin seeding skipped. Configure "
+                    "a random DRIFTGUARD_DEFAULT_API_KEY of at least 32 characters "
+                    "securely or register an account."
+                )
+
+        if default_user:
+            default_project = db.query(DBProject).filter(DBProject.owner_id == default_user.id).first()
+            if not default_project:
+                default_project = DBProject(
+                    name="Default Project",
+                    owner_id=default_user.id
+                )
+                db.add(default_project)
+                db.commit()
+                db.refresh(default_project)
+
+            # Migrate any models with null project_id/owner_id.
+            null_models = db.query(DBModel).filter((DBModel.project_id == None) | (DBModel.owner_id == None)).all()
+            for m in null_models:
+                m.project_id = default_project.id
+                m.owner_id = default_user.id
+            if null_models:
+                db.commit()
+                print(f"Migrated {len(null_models)} existing models to Default Project.")
             
     finally:
         db.close()
-except Exception as e:
-    print(f"Auto-migration helper: {e}")
+except Exception as exc:
+    logger.error("Auto-migration helper failed (type=%s).", type(exc).__name__)
 
 # ----------------------------------------------------
 # PROMETHEUS METRICS SETUP
@@ -330,14 +361,17 @@ app = FastAPI(
 )
 
 from fastapi.responses import JSONResponse
-import traceback
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
     # SECURITY FIX: Never expose raw exception messages to API consumers.
-    # Internal details are logged server-side only.
-    logger.error(f"[ERROR] Unhandled exception on {request.method} {request.url.path}: {exc}")
-    traceback.print_exc()
+    # Exception messages and tracebacks can contain credentials or connection strings.
+    logger.error(
+        "[ERROR] Unhandled exception on %s %s (type=%s).",
+        request.method,
+        request.url.path,
+        type(exc).__name__,
+    )
     return JSONResponse(
         status_code=500,
         content={"detail": "Internal Server Error"}
@@ -395,6 +429,7 @@ class PredictTelemetryRequest(BaseModel):
     features: List[Any] = Field(..., example=[1.2, 0.4, 9.8])
     prediction: List[Any] = Field(..., example=[1.0])
     drift_score: float = Field(..., example=0.08)
+    drift_metrics: Optional[Dict[str, Any]] = Field(default=None)
 
 class RetrainTriggerRequest(BaseModel):
     drift_score: float = Field(0.15, example=0.21)

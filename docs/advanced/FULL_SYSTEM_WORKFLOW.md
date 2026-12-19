@@ -347,7 +347,9 @@ On every server start, `main.py` runs an automated migration helper:
 1. Detects if `dg_models` has the old single-column PK (pre-composite key schema)
 2. Renames old table to `dg_models_old`, creates new composite-key table, copies rows, drops backup
 3. Adds missing columns (`project_id`, `last_heartbeat`) to event log tables via `ALTER TABLE`
-4. Seeds a default admin user (`admin@driftguard.com`) and Default Project if not present
+4. Seeds a default admin user (`admin@driftguard.com`) and Default Project when
+   `DRIFTGUARD_DEFAULT_API_KEY` is configured; otherwise it skips default-admin
+   seeding and leaves account creation to the registration flow.
 5. Migrates any orphaned models with `NULL project_id` to the Default Project
 
 ### Model Status Machine
