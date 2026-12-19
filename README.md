@@ -14,8 +14,6 @@
 ![Amazon SNS](https://img.shields.io/badge/Amazon_SNS-E7157B?style=for-the-badge)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
 
-**AWS Winter Hacks 2026**
-
 </div>
 
 ---
