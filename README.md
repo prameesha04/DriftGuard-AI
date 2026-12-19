@@ -765,7 +765,6 @@ The AWS-enhanced monitoring implementation builds upon the existing [DriftGuard 
 
 **Monitor Intelligently. Detect Proactively. Build Reliable AI.**
 
-**AWS Winter Hacks 2026**
 
 [Explore Repository](https://github.com/prameesha04/DriftGuard-AI)
 
