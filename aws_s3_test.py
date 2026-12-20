@@ -44,7 +44,7 @@ def main() -> None:
             f"Success: Synthetic drift report uploaded to "
             f"s3://{S3_BUCKET}/{S3_KEY}"
         )
-    except ProfileNotFound as exc:
+    except ProfileNotFound:
         print(f"Error: AWS CLI profile '{AWS_PROFILE}' was not found.")
     except ClientError as exc:
         error_code = exc.response.get("Error", {}).get("Code", "Unknown")
