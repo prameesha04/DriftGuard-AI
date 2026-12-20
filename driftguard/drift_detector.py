@@ -260,10 +260,11 @@ def compute_evidently_drift(reference_df, current_df, target_col: str = None) ->
                 "drift_detected": drift_score > 0.15,
                 "metric_name": "Wasserstein distance (Mock)"
             }
+        scores = [v["drift_score"] for v in drift_metrics.values()]
         return {
             "drift_detected": any(v["drift_detected"] for v in drift_metrics.values()),
             "metrics": drift_metrics,
-            "overall_drift_score": float(np.mean([v["drift_score"] for v in drift_metrics.values()]))
+            "overall_drift_score": float(np.mean(scores)) if scores else 0.0
         }
 
     # Evidently Report integration
