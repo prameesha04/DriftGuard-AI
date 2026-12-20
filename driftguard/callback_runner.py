@@ -193,8 +193,8 @@ class RetrainerCallbackRunner:
         If ``dg.set_champion()`` has not been called, the challenger is
         promoted directly as the first known-good version.
 
-        If ``dg.set_validation_data()`` has not been called, validation is
-        skipped and the challenger is promoted with a warning.
+        If ``dg.set_validation_data()`` has not been called, validation raises
+        a ``ValueError`` and the challenger is not promoted.
 
         Returns
         -------
