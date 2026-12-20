@@ -130,8 +130,9 @@ class SNSDriftNotifier:
             with self._lock:
                 self._in_flight.discard(deduplication_key)
                 if published:
-                    self._last_published_at[deduplication_key] = self._clock()
-                    cutoff = self._clock() - max(self.cooldown_seconds, 3600.0)
+                    finished_at = self._clock()
+                    self._last_published_at[deduplication_key] = finished_at
+                    cutoff = finished_at - max(self.cooldown_seconds, 3600.0)
                     self._last_published_at = {
                         key: published_at
                         for key, published_at in self._last_published_at.items()
