@@ -1,5 +1,6 @@
 import time
 import json
+import logging
 from datetime import datetime, timezone
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response
 from sqlalchemy.orm import Session
@@ -12,6 +13,7 @@ from main import (
 )
 
 router = APIRouter(tags=["Telemetry"])
+logger = logging.getLogger("DriftGuard.Telemetry")
 
 @router.post("/predict/{model_id}", summary="Log model telemetry and execute ADWIN tracking")
 def log_prediction(model_id: str, req: PredictTelemetryRequest, background_tasks: BackgroundTasks, current_user: DBUser = Depends(get_current_user), db: Session = Depends(get_db)):
@@ -37,7 +39,8 @@ def log_prediction(model_id: str, req: PredictTelemetryRequest, background_tasks
         db.commit()
     except Exception as db_err:
         db.rollback()
-        raise HTTPException(status_code=500, detail=f"Database write failed: {db_err}")
+        logger.error("Telemetry database write failed (type=%s).", type(db_err).__name__)
+        raise HTTPException(status_code=500, detail="Database write failed.")
     finally:
         db_commit_latency_seconds = time.time() - t0
 
